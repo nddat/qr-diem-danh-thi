@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b5cad">
+<title>Quản trị – Điểm danh thi</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="admin">
+<header class="topbar">
+  <div class="brand">⚙️ Quản trị điểm danh thi</div>
+  <div class="who"><span id="who"></span> <a class="link" href="index.html" title="Trình quét">📷</a></div>
+</header>
+
+<section id="login" class="card center" hidden>
+  <h2>Đăng nhập</h2>
+  <p id="loginMsg"></p>
+  <a id="loginBtn" class="btn big" href="#">🔑 Đăng nhập bằng tài khoản trường</a>
+  <p id="loginHint" class="hint">Mở đường dẫn đăng nhập (URL_DANG_NHAP trong sheet CauHinh).</p>
+</section>
+
+<main id="app" hidden>
+  <div class="card">
+    <h3>📊 Tổng quan</h3>
+    <div id="overview" class="hint">Đang tải...</div>
+    <div class="row"><a id="sheetLink" class="btn ghost" target="_blank" rel="noopener">📗 Mở Google Sheet (dữ liệu & kết quả điểm danh)</a></div>
+  </div>
+
+  <div class="card">
+    <h3>1. Cập nhật dữ liệu sinh viên (thông tin + ảnh)</h3>
+    <p class="hint">Chọn file Excel như file "DS chi tiết làm thẻ": cột <b>Mã SV</b>, Họ và tên, Ngày sinh, Lớp, Ngành, Khoa, Khóa học và ảnh chèn ở cột <b>Ảnh</b>. Cập nhật theo MSSV: SV mới được thêm, SV cũ được ghi đè; ảnh cũ được thay bằng ảnh mới.</p>
+    <div class="row">
+      <label class="btn">📥 Chọn file Excel<input id="svFile" type="file" accept=".xlsx,.xls,.csv" hidden></label>
+      <label class="btn ghost">🗜 Hoặc file ZIP ảnh (tên ảnh = MSSV)<input id="zipFile" type="file" accept=".zip" hidden></label>
+    </div>
+    <label class="check"><input id="svPhotos" type="checkbox" checked> Tải ảnh lên (bỏ chọn nếu chỉ cập nhật thông tin)</label>
+    <progress id="svProg" value="0" max="100" hidden></progress>
+    <div id="svLog" class="log"></div>
+  </div>
+
+  <div class="card">
+    <h3>2. Tạo đợt thi – danh sách dự thi theo phòng</h3>
+    <p class="hint">File Excel có cột <b>Mã SV</b> và <b>Phòng thi</b> (khuyến nghị thêm SBD, Môn thi, Ngày thi, Ca thi). Tải lại cùng tên đợt sẽ thay thế danh sách cũ của đợt đó (kết quả điểm danh vẫn giữ).</p>
+    <div class="row"><input id="examName" type="text" placeholder="Tên đợt thi (vd: Thi HK1 2026-2027 – Toán cao cấp)"></div>
+    <label class="check"><input id="useClass" type="checkbox"> File không có cột Phòng thi: dùng <b>Lớp</b> làm phòng thi</label>
+    <label class="check"><input id="autoSbd" type="checkbox" checked> Tự đánh SBD theo tên trong từng phòng nếu file không có SBD</label>
+    <label class="check"><input id="examAlsoSv" type="checkbox" checked> Cập nhật luôn thông tin sinh viên có trong file (không tải ảnh)</label>
+    <div class="row"><label class="btn">📥 Chọn file danh sách dự thi<input id="examFile" type="file" accept=".xlsx,.xls,.csv" hidden></label></div>
+    <div id="examLog" class="log"></div>
+  </div>
+
+  <div class="card">
+    <h3>3. In danh sách dự thi có mã QR</h3>
+    <p class="hint">Mỗi phòng một danh sách: STT, SBD, MSSV, Họ tên, Ngày sinh, Lớp, <b>Mã QR</b>, Ký nộp bài, Ghi chú. In ra giấy hoặc chọn "Lưu dưới dạng PDF".</p>
+    <div class="row">
+      <select id="prExam"></select>
+      <select id="prRoom"></select>
+    </div>
+    <div class="row"><input id="prOrg" type="text" placeholder="Tên đơn vị (dòng trên cùng)"><input id="prTitle" type="text" placeholder="Tiêu đề" value="DANH SÁCH SINH VIÊN DỰ THI"></div>
+    <div class="row"><button id="btnPrint" class="btn">🖨 Tạo & in danh sách</button></div>
+  </div>
+
+  <div class="card">
+    <h3>4. Chia sẻ cho giám thị</h3>
+    <p class="hint">Giám thị dùng camera điện thoại quét mã này (hoặc mở đường dẫn), đăng nhập tài khoản @trường, bấm "Mở trình quét QR". Nên dán mã này ở phòng Đào tạo / gửi nhóm giám thị.</p>
+    <div id="shareBox" class="center"></div>
+  </div>
+
+  <div class="card">
+    <h3>5. Quản lý đợt thi</h3>
+    <div id="examMgr"></div>
+  </div>
+</main>
+
+<div id="printArea"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="common.js"></script>
+<script src="excel.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

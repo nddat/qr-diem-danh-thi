@@ -1,7 +1,7 @@
 {
-  "name": "QR Điểm danh thi",
-  "short_name": "QR Điểm danh",
-  "description": "Quét mã QR sinh viên để kiểm tra và điểm danh vào phòng thi",
+  "name": "Điểm danh thi QR",
+  "short_name": "Điểm danh thi",
+  "description": "Giám thị quét mã QR trên danh sách dự thi để đối chiếu ảnh sinh viên",
   "lang": "vi",
   "start_url": "./index.html",
   "scope": "./",

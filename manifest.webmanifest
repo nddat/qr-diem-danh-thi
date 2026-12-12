@@ -1,0 +1,16 @@
+{
+  "name": "QR Điểm danh thi",
+  "short_name": "QR Điểm danh",
+  "description": "Quét mã QR sinh viên để kiểm tra và điểm danh vào phòng thi",
+  "lang": "vi",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f5f8",
+  "theme_color": "#0b5cad",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

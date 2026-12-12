@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="QR Điểm danh">
+<title>QR Điểm danh thi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">QR Điểm danh thi</div>
+  <div class="exam-pick">
+    <select id="examSelect" title="Đợt thi"></select>
+    <select id="roomSelect" title="Phòng thi đang gọi"></select>
+  </div>
+</header>
+
+<main>
+  <!-- ========== QUÉT ========== -->
+  <section id="tab-scan" class="tab active">
+    <div class="scan-wrap">
+      <div id="reader"></div>
+      <div class="scan-actions">
+        <button id="btnCam" class="btn">▶ Bật camera</button>
+        <button id="btnFlip" class="btn ghost" title="Đổi camera trước/sau">🔄 Đổi camera</button>
+        <label class="btn ghost" title="Quét mã từ ảnh chụp sẵn">🖼 Từ ảnh<input id="scanFile" type="file" accept="image/*" hidden></label>
+      </div>
+      <form id="manualForm" class="manual" autocomplete="off">
+        <input id="manualInput" type="search" inputmode="search" placeholder="Nhập MSSV / SBD / họ tên (hoặc dùng máy quét USB)" enterkeyhint="search">
+        <button class="btn" type="submit">Tra cứu</button>
+      </form>
+      <div id="searchResults" class="search-results"></div>
+    </div>
+    <div id="resultCard" class="result empty">
+      <div class="placeholder">Đưa mã QR / mã vạch thẻ sinh viên vào khung camera, hoặc nhập MSSV để kiểm tra.</div>
+    </div>
+    <div id="miniStats" class="mini-stats"></div>
+  </section>
+
+  <!-- ========== DANH SÁCH ========== -->
+  <section id="tab-list" class="tab">
+    <div class="list-tools">
+      <input id="listSearch" type="search" placeholder="Tìm theo tên, MSSV, SBD...">
+      <select id="listFilter">
+        <option value="all">Tất cả</option>
+        <option value="none">Chưa điểm danh</option>
+        <option value="present">Có mặt</option>
+        <option value="absent">Vắng</option>
+      </select>
+    </div>
+    <div id="roomStats" class="room-stats"></div>
+    <div id="studentList" class="student-list"></div>
+  </section>
+
+  <!-- ========== DỮ LIỆU ========== -->
+  <section id="tab-data" class="tab">
+    <div class="card">
+      <h3>1. Nhập danh sách sinh viên (Excel)</h3>
+      <p class="hint">File .xlsx/.xls/.csv, dòng đầu là tiêu đề cột. Bắt buộc có cột <b>MSSV</b> và <b>Họ tên</b>; các cột khác (Ngày sinh, Lớp, Phòng thi, SBD, Môn thi, Ca thi, Ảnh…) được tự nhận diện.</p>
+      <div class="row">
+        <input id="examName" type="text" placeholder="Tên đợt thi (vd: Thi HK1 2026-2027)">
+      </div>
+      <div class="row">
+        <label class="btn">📥 Chọn file Excel<input id="importFile" type="file" accept=".xlsx,.xls,.csv" hidden></label>
+        <button id="btnTemplate" class="btn ghost">⬇ Tải file mẫu</button>
+      </div>
+      <label class="check"><input id="importReplace" type="checkbox"> Ghi đè vào đợt thi đang chọn (thay vì tạo đợt mới)</label>
+      <div id="importLog" class="log"></div>
+    </div>
+
+    <div class="card">
+      <h3>2. Ảnh sinh viên (tùy chọn)</h3>
+      <p class="hint">Chọn file .zip hoặc nhiều ảnh, mỗi ảnh đặt tên theo MSSV (vd: <code>21012345.jpg</code>). Ảnh được thu nhỏ và lưu trên máy để dùng offline.</p>
+      <div class="row">
+        <label class="btn">🗜 Chọn file ZIP ảnh<input id="photoZip" type="file" accept=".zip" hidden></label>
+        <label class="btn ghost">🖼 Chọn nhiều ảnh<input id="photoFiles" type="file" accept="image/*" multiple hidden></label>
+      </div>
+      <div id="photoLog" class="log"></div>
+    </div>
+
+    <div class="card">
+      <h3>3. Xuất kết quả điểm danh</h3>
+      <div class="row">
+        <button id="btnExport" class="btn">📤 Xuất Excel (.xlsx)</button>
+        <label class="btn ghost" title="Gộp kết quả từ file Excel do máy khác xuất ra">🔀 Gộp kết quả máy khác<input id="mergeFile" type="file" accept=".xlsx" hidden></label>
+      </div>
+      <p class="hint">Nhiều giám thị dùng nhiều máy: mỗi máy xuất file kết quả, sau đó một máy "Gộp" lại để có kết quả chung.</p>
+      <div id="mergeLog" class="log"></div>
+    </div>
+
+    <div class="card">
+      <h3>4. In thẻ dự thi có mã QR</h3>
+      <p class="hint">Dùng khi sinh viên chưa có mã QR. Mã QR chứa MSSV. In ra A4, cắt theo thẻ hoặc dán vào giấy báo dự thi.</p>
+      <div class="row">
+        <select id="printRoom"></select>
+        <button id="btnPrint" class="btn">🖨 Tạo & in thẻ QR</button>
+      </div>
+    </div>
+
+    <div class="card danger-zone">
+      <h3>Quản lý dữ liệu</h3>
+      <div class="row">
+        <button id="btnResetAttendance" class="btn ghost">↺ Xóa kết quả điểm danh của đợt</button>
+        <button id="btnDeleteExam" class="btn danger">🗑 Xóa đợt thi đang chọn</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== CÀI ĐẶT ========== -->
+  <section id="tab-settings" class="tab">
+    <div class="card">
+      <h3>Cài đặt</h3>
+      <label class="field">Tên đơn vị (in trên thẻ)<input id="setOrg" type="text" placeholder="Trường Đại học ..."></label>
+      <label class="field">Tên giám thị / máy quét<input id="setExaminer" type="text" placeholder="vd: GT Nguyễn Văn A - Máy 1"></label>
+      <label class="check"><input id="setAuto" type="checkbox"> Tự động xác nhận có mặt khi mã hợp lệ & đúng phòng</label>
+      <label class="check"><input id="setSound" type="checkbox"> Âm thanh báo</label>
+      <label class="check"><input id="setVibrate" type="checkbox"> Rung (Android)</label>
+      <label class="check"><input id="setBarcode" type="checkbox"> Đọc cả mã vạch 1D (Code128/Code39/EAN) trên thẻ SV</label>
+      <label class="field">Camera<select id="setCamera"><option value="">Camera sau (mặc định)</option></select></label>
+      <button id="btnLoadCams" class="btn ghost">Tìm danh sách camera</button>
+    </div>
+    <div class="card">
+      <h3>Cài app lên máy</h3>
+      <p class="hint" id="installHint">Android/Windows (Chrome, Edge): bấm nút bên dưới hoặc menu ⋮ → "Cài đặt ứng dụng". iPhone/iPad (Safari): nút Chia sẻ → "Thêm vào MH chính".</p>
+      <button id="btnInstall" class="btn" hidden>⤓ Cài đặt ứng dụng</button>
+      <p class="hint">Sau lần mở đầu tiên, app chạy được khi không có mạng. Dữ liệu chỉ lưu trên thiết bị này.</p>
+      <p class="hint" id="storageInfo"></p>
+      <p class="hint">Phiên bản <span id="appVersion"></span></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="scan" class="active">📷<span>Quét</span></button>
+  <button data-tab="list">📋<span>Danh sách</span></button>
+  <button data-tab="data">📁<span>Dữ liệu</span></button>
+  <button data-tab="settings">⚙️<span>Cài đặt</span></button>
+</nav>
+
+<div id="modal" class="modal" hidden><div class="modal-box"><div id="modalBody"></div><button class="btn ghost modal-close" id="modalClose">Đóng</button></div></div>
+<div id="toast" class="toast" hidden></div>
+<div id="printArea"></div>
+
+<script src="lib/html5-qrcode.min.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

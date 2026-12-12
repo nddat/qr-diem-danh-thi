@@ -11,11 +11,14 @@ let ME = null, EXAMS = [];
     $('#sheetLink').href = ME.sheetUrl; $('#prOrg').value = ME.org || '';
     renderShare();
     await refresh();
-  } catch (e) { if (e.auth) showLogin(e.message); else toast(e.message, 5000); }
+  } catch (e) { if (e.auth) showLogin(e.message); else { showLogin('❌ ' + e.message); $('#checkLog2').textContent = await checkServer(); } }
 })();
+$('#btnCheck2').onclick = async () => { $('#checkLog2').textContent = 'Đang kiểm tra...'; $('#checkLog2').textContent = await checkServer(); };
+$('#btnCheck').onclick = async () => { $('#checkLog').textContent = 'Đang kiểm tra...'; $('#checkLog').textContent = await checkServer(); };
 
 async function refresh() {
-  const r = await api('exams');
+  let r;
+  try { r = await api('exams'); } catch (e) { $('#overview').textContent = '❌ ' + e.message; throw e; }
   EXAMS = r.exams;
   $('#overview').innerHTML = `Sinh viên trên hệ thống: <b>${r.students}</b> · Số đợt thi: <b>${EXAMS.length}</b>`;
   const opts = EXAMS.map(e => `<option value="${esc(e.name)}">${esc(e.name)} (${e.total} SV)</option>`).join('');
@@ -47,10 +50,10 @@ function logTo(el) { return msg => { el.textContent += (el.textContent ? '\n' : 
 async function uploadStudents(list, log) {
   const rows = list.map(s => ({ mssv: s.mssv, hoTen: s.hoTen, ngaySinh: s.ngaySinh, lop: s.lop, nganh: s.nganh, khoa: s.khoa, khoaHoc: s.khoaHoc }));
   let added = 0, updated = 0;
-  for (let i = 0; i < rows.length; i += 800) {
-    const r = await api('uploadStudents', { rows: rows.slice(i, i + 800) }, { timeout: 300000 });
+  for (let i = 0; i < rows.length; i += 400) {
+    const r = await api('uploadStudents', { rows: rows.slice(i, i + 400) }, { timeout: 300000 });
     added += r.added; updated += r.updated;
-    log(`  … đã gửi ${Math.min(i + 800, rows.length)}/${rows.length}`);
+    log(`  … đã gửi ${Math.min(i + 400, rows.length)}/${rows.length}`);
   }
   return { added, updated };
 }

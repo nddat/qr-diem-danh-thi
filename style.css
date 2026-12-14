@@ -28,7 +28,7 @@ select,input[type=text],input[type=search],input[type=number]{flex:1;min-width:0
 #reader video{width:100%!important;display:block;max-height:42vh;object-fit:cover}
 .scan-actions{display:flex;gap:8px;margin:8px 0}.scan-actions .btn{flex:1}
 .manual{display:flex;gap:8px}
-@media(min-width:900px){main{display:grid;grid-template-columns:420px 1fr;gap:14px;align-items:start}.setup,.statbar{grid-column:1/-1}.scanbox{grid-column:1}#result{grid-column:2;margin-top:0}}
+@media(min-width:900px){main{display:grid;grid-template-columns:420px 1fr;gap:14px;align-items:start}.setup,.statbar,.prefetch{grid-column:1/-1}.scanbox{grid-column:1}#result{grid-column:2;margin-top:0}}
 .result{background:#fff;border-radius:16px;padding:12px;margin-top:10px;border:5px solid var(--bd)}
 .result .placeholder{color:var(--mut);text-align:center;padding:26px 8px}
 .result.ok{border-color:var(--ok)}.result.warn{border-color:var(--warn)}.result.err{border-color:var(--err)}.result.dup{border-color:var(--dup)}.result.done{border-color:var(--ok);background:#f0fdf4}
@@ -94,3 +94,6 @@ code{background:#eef2f7;padding:1px 4px;border-radius:4px}
 body.gun #manualInput{font-size:22px;padding:14px;border:2px solid var(--pri)}
 .stu .inf{display:flex;flex-direction:column;align-items:center}
 @media(min-width:900px){body.gun .stu{flex-direction:row;align-items:flex-start;text-align:left;gap:22px}body.gun .stu .inf{align-items:flex-start}body.gun .stu .photo{width:270px}body.gun .stu h2{font-size:32px;margin-top:0}body.gun .stu table{font-size:18px}}
+
+.prefetch{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:14px}
+.prefetch.ok{background:#f0fdf4;border-color:#86efac;color:#166534}

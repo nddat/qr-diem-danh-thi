@@ -9,18 +9,47 @@ const queue = JSON.parse(localStorage.getItem('qr_queue') || '[]');
 const pad = n => String(n).padStart(2, '0');
 const fmtTime = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 
+/* ---------------- Bộ nhớ trên máy (IndexedDB): ảnh + danh sách, mở lại không phải tải lại ---------------- */
+const Store = {
+  db: null,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise(res => {
+      try {
+        const r = indexedDB.open('diem-danh-thi', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('photos'); r.result.createObjectStore('kv'); };
+        r.onsuccess = () => { this.db = r.result; res(this.db); };
+        r.onerror = () => res(null);
+      } catch (_) { res(null); }
+    });
+  },
+  async get(store, key) { const db = await this.open(); if (!db) return undefined; return new Promise(res => { const q = db.transaction(store).objectStore(store).get(key); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); },
+  async getMany(store, keys) { const db = await this.open(); const out = {}; if (!db) return out; return new Promise(res => { const st = db.transaction(store).objectStore(store); let n = keys.length; if (!n) res(out); keys.forEach(k => { const q = st.get(k); q.onsuccess = () => { if (q.result !== undefined) out[k] = q.result; if (--n === 0) res(out); }; q.onerror = () => { if (--n === 0) res(out); }; }); }); },
+  async put(store, key, val) { const db = await this.open(); if (!db) return; return new Promise(res => { const t = db.transaction(store, 'readwrite'); t.objectStore(store).put(val, key); t.oncomplete = res; t.onerror = res; }); },
+  async putMany(store, obj) { const db = await this.open(); if (!db) return; return new Promise(res => { const t = db.transaction(store, 'readwrite'); const st = t.objectStore(store); for (const [k, v] of Object.entries(obj)) st.put(v, k); t.oncomplete = res; t.onerror = res; }); },
+  async del(store, keys) { const db = await this.open(); if (!db) return; return new Promise(res => { const t = db.transaction(store, 'readwrite'); keys.forEach(k => t.objectStore(store).delete(k)); t.oncomplete = res; t.onerror = res; }); },
+};
+try { navigator.storage?.persist?.(); } catch (_) {}
+
 /* ---------------- Khởi động ---------------- */
 (async function init() {
   if (!Auth.load()) return showLogin();
   $('#app').hidden = false;
+  // Hiện ngay dữ liệu đã lưu trên máy (nếu có), rồi cập nhật từ máy chủ ở chế độ nền
+  const cachedExams = await Store.get('kv', 'exams');
+  if (cachedExams) { S.exams = cachedExams; renderExams(); selectExam(S.exam, true, true); }
+  try { S.me = JSON.parse(localStorage.getItem('qr_me') || 'null'); if (S.me) $('#who').textContent = S.me.email; } catch (_) {}
   try {
-    S.me = await api('me');
+    S.me = await api('me'); localStorage.setItem('qr_me', JSON.stringify(S.me));
     $('#who').textContent = S.me.email;
-    await loadExams();
-  } catch (e) { handleErr(e); }
-  setInterval(flushQueue, 10000);
-  setInterval(() => { if (S.exam && S.exam !== LOOKUP && !document.hidden) refreshCheckins(); }, 30000);
-  updateQueueInfo();
+    await loadExams(!!cachedExams);
+  } catch (e) {
+    if (e.net && cachedExams) toast('Chưa kết nối được máy chủ – đang dùng dữ liệu đã lưu trên máy. Kết quả sẽ tự gửi khi có mạng.', 5000);
+    else handleErr(e);
+  }
+  setInterval(flushQueue, 8000);
+  setInterval(() => { if (S.exam && S.exam !== LOOKUP && !document.hidden) refreshCheckins(); }, 20000);
+  updateQueueInfo(); flushQueue();
 })();
 
 function handleErr(e) {
@@ -29,43 +58,63 @@ function handleErr(e) {
 }
 
 /* ---------------- Đợt thi / phòng ---------------- */
-async function loadExams() {
-  const r = await api('exams');
-  S.exams = r.exams;
+function renderExams() {
   const sel = $('#examSel');
   sel.innerHTML = '<option value="">— Chọn đợt thi —</option>' + S.exams.map(e => `<option value="${esc(e.name)}">${esc(e.name)}</option>`).join('') + `<option value="${LOOKUP}">🔎 Chỉ tra cứu sinh viên (không điểm danh)</option>`;
   if (S.exam && S.exam !== LOOKUP && !S.exams.find(e => e.name === S.exam)) S.exam = '';
   sel.value = S.exam;
-  if (!S.exams.length) toast('Chưa có đợt thi nào. Có thể dùng chế độ "Chỉ tra cứu".', 4000);
-  await selectExam(S.exam, true);
 }
-async function selectExam(name, keepRoom) {
-  S.exam = name; localStorage.setItem('qr_exam', name);
-  if (!keepRoom) S.room = '';
-  S.roster = new Map(); S.checkins = {};
-  const ex = S.exams.find(e => e.name === name);
+async function loadExams(quiet) {
+  const r = await api('exams');
+  const changed = JSON.stringify(r.exams) !== JSON.stringify(S.exams);
+  S.exams = r.exams; Store.put('kv', 'exams', r.exams);
+  if (!S.exams.length) toast('Chưa có đợt thi nào. Có thể dùng chế độ "Chỉ tra cứu".', 4000);
+  if (changed || !quiet) { renderExams(); await selectExam(S.exam, true); }
+  else await loadRoster(S.exam); // cập nhật danh sách + kết quả điểm danh mới nhất ở chế độ nền
+}
+function renderRooms(ex) {
   const rs = $('#roomSel');
   rs.hidden = !ex;
   rs.innerHTML = ex ? '<option value="">— Chọn phòng thi —</option>' + ex.rooms.map(r => `<option value="${esc(r.room)}">Phòng ${esc(r.room)} (${r.total} SV)</option>`).join('') : '';
   if (ex && !ex.rooms.find(r => r.room === S.room)) S.room = '';
   rs.value = S.room;
-  setResult('empty', '', name === LOOKUP ? 'Chế độ tra cứu: quét mã để xem ảnh và thông tin sinh viên.' : 'Chọn phòng thi rồi bật camera để quét.');
+}
+async function selectExam(name, keepRoom, cacheOnly) {
+  S.exam = name; localStorage.setItem('qr_exam', name);
+  if (!keepRoom) S.room = '';
+  S.roster = new Map(); S.checkins = {};
+  const ex = S.exams.find(e => e.name === name);
+  renderRooms(ex);
+  setResult('empty', '', name === LOOKUP ? 'Chế độ tra cứu: quét mã để xem ảnh và thông tin sinh viên.' : 'Chọn phòng thi rồi bật camera / máy quét để quét.');
   if (ex) {
-    $('#stat').innerHTML = '<span class="spin"></span> Đang tải danh sách...';
-    try {
-      const r = await api('roster', { exam: name });
-      if (S.exam !== name) return;
-      r.students.forEach(s => S.roster.set(normId(s.mssv), s));
-      S.checkins = r.checkins || {};
-    } catch (e) { handleErr(e); }
+    const cached = await Store.get('kv', 'roster:' + name);
+    if (cached && S.exam === name) applyRoster(cached);
+    if (!cached) $('#stat').innerHTML = '<span class="spin"></span> Đang tải danh sách...';
+    if (!cacheOnly) await loadRoster(name);
   }
   updateStat(); prefetchPhotos();
+}
+function applyRoster(r) {
+  S.roster = new Map(); r.students.forEach(s => S.roster.set(normId(s.mssv), s));
+  S.checkins = r.checkins || {}; mergeQueued();
+}
+async function loadRoster(name) {
+  if (!name || name === LOOKUP) return;
+  try {
+    const r = await api('roster', { exam: name });
+    Store.put('kv', 'roster:' + name, { students: r.students, checkins: r.checkins });
+    if (S.exam !== name) return;
+    applyRoster(r); updateStat(); prefetchPhotos();
+  } catch (e) { if (e.auth) handleErr(e); else if (!S.roster.size) toast(e.message, 4000); }
 }
 $('#examSel').onchange = e => selectExam(e.target.value);
 $('#roomSel').onchange = e => { S.room = e.target.value; localStorage.setItem('qr_room', S.room); updateStat(); prefetchPhotos(); };
 
 async function refreshCheckins() {
-  try { const r = await api('checkins', { exam: S.exam }); S.checkins = r.checkins || {}; mergeQueued(); updateStat(); } catch (_) {}
+  try {
+    const r = await api('checkins', { exam: S.exam }); S.checkins = r.checkins || {}; mergeQueued(); updateStat();
+    const c = await Store.get('kv', 'roster:' + S.exam); if (c) { c.checkins = r.checkins; Store.put('kv', 'roster:' + S.exam, c); }
+  } catch (_) {}
 }
 function mergeQueued() { for (const q of queue) if (q.exam === S.exam) (S.checkins[q.mssv] = S.checkins[q.mssv] || []).push({ time: fmtTime(new Date(q.at)), room: q.room, result: q.result, by: S.me?.email, pending: true }); }
 
@@ -84,21 +133,57 @@ function updateStat() {
   $('#stat').innerHTML = `${S.room ? 'Phòng ' + esc(S.room) : 'Tất cả phòng'}: có mặt <b>${p}</b> / ${l.length}`;
 }
 
-/* ---------------- Ảnh ---------------- */
+/* ---------------- Ảnh: bộ nhớ → máy → máy chủ (song song) ---------------- */
+async function fetchPhotoBatch(ids) {
+  const r = await api('photos', { ids }, { timeout: 60000 });
+  const got = {};
+  for (const [k, v] of Object.entries(r.photos || {})) { const id = normId(k); S.photos.set(id, v); got[id] = v; }
+  ids.forEach(k => { if (!S.photos.has(k)) S.photos.set(k, ''); });
+  if (Object.keys(got).length) await Store.putMany('photos', got);
+}
 async function getPhotos(ids) {
-  const need = ids.filter(i => !S.photos.has(i));
-  for (let i = 0; i < need.length; i += 15) {
-    const r = await api('photos', { ids: need.slice(i, i + 15) });
-    for (const [k, v] of Object.entries(r.photos || {})) S.photos.set(normId(k), v);
-    need.slice(i, i + 15).forEach(k => { if (!S.photos.has(k)) S.photos.set(k, ''); });
-  }
+  let need = ids.filter(i => !S.photos.get(i));
+  if (!need.length) return;
+  const local = await Store.getMany('photos', need);
+  for (const [k, v] of Object.entries(local)) S.photos.set(k, v);
+  need = need.filter(i => !local[i]);
+  for (let i = 0; i < need.length; i += 10) await fetchPhotoBatch(need.slice(i, i + 10));
 }
 let prefetchRun = 0;
 async function prefetchPhotos() {
-  if (!S.room) return; const run = ++prefetchRun;
-  const ids = roomList().filter(s => s.photo).map(s => normId(s.mssv)).filter(i => !S.photos.has(i));
-  for (let i = 0; i < ids.length && run === prefetchRun; i += 15) { try { await getPhotos(ids.slice(i, i + 15)); } catch (_) { return; } }
+  const box = $('#prefetch');
+  if (!S.room || S.exam === LOOKUP || !S.roster.size) { box.hidden = true; return; }
+  const run = ++prefetchRun;
+  const all = roomList().filter(s => s.photo).map(s => normId(s.mssv));
+  const local = await Store.getMany('photos', all.filter(i => !S.photos.get(i)));
+  for (const [k, v] of Object.entries(local)) S.photos.set(k, v);
+  let need = all.filter(i => !S.photos.get(i));
+  const show = () => {
+    const done = all.length - need.length;
+    box.hidden = false;
+    box.className = 'prefetch' + (need.length ? '' : ' ok');
+    box.innerHTML = need.length
+      ? `<span class="spin"></span> Đang tải trước ảnh phòng ${esc(S.room)}: <b>${done}/${all.length}</b> – có thể quét ngay, ảnh nào chưa tải sẽ tải khi quét`
+      : `✅ Đã tải sẵn ${all.length} ảnh phòng ${esc(S.room)} – quét hiện ngay, không cần chờ mạng`;
+  };
+  show();
+  // 3 luồng song song, mỗi luồng 10 ảnh/lần
+  const batches = []; for (let i = 0; i < need.length; i += 10) batches.push(need.slice(i, i + 10));
+  let failed = false;
+  const worker = async () => {
+    while (batches.length && run === prefetchRun) {
+      const b = batches.shift();
+      try { await fetchPhotoBatch(b); } catch (e) { failed = true; if (e.auth) return handleErr(e); }
+      need = all.filter(i => !S.photos.has(i)); if (run === prefetchRun) show();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (run !== prefetchRun) return;
+  need = all.filter(i => !S.photos.get(i) && !S.photos.has(i));
+  show();
+  if (failed) box.innerHTML += ' <button class="btn ghost sm" id="btnRetryPhotos">Tải lại ảnh còn thiếu</button>';
 }
+document.addEventListener('click', e => { if (e.target.id === 'btnRetryPhotos') { [...S.photos.entries()].forEach(([k, v]) => { if (!v) S.photos.delete(k); }); prefetchPhotos(); } });
 
 /* ---------------- Camera ---------------- */
 let scanner = null, scanning = false, facing = 'environment', lastCode = '', lastAt = 0, wakeLock = null;
@@ -294,19 +379,8 @@ async function record(st, result) {
   const msg = { 'Có mặt': 'ĐÃ CHO VÀO PHÒNG', 'Không đúng người': 'ĐÃ GHI: KHÔNG ĐÚNG NGƯỜI – LẬP BIÊN BẢN', 'Hủy': 'ĐÃ HỦY ĐIỂM DANH' }[result];
   const cls = result === 'Có mặt' ? 'done' : result === 'Hủy' ? 'info' : 'err';
   if (S.current === id) { const box = $('#result'); box.className = 'result ' + cls; box.querySelector('.banner').textContent = '✔ ' + msg; box.querySelector('.actions').innerHTML = ''; }
-  try {
-    const r = await api('checkin', req, { timeout: 20000 });
-    S.checkins[id] = r.prior || S.checkins[id];
-    if (r.duplicate) {
-      beep('err'); updateStat();
-      if (S.current === id) handleCode(id);
-      toast('Sinh viên này vừa được điểm danh ở máy khác!', 5000);
-    }
-  } catch (e) {
-    if (e.auth) return handleErr(e);
-    queue.push(req); saveQueue(); toast('Mất kết nối – đã lưu tạm, sẽ tự gửi lại', 3500);
-  }
-  updateStat();
+  // Lưu vào hàng đợi trên máy TRƯỚC, rồi gửi nền → không mất kết quả kể cả khi tắt app / mất mạng ngay sau khi bấm
+  queue.push(req); saveQueue(); flushQueue();
 }
 function saveQueue() { localStorage.setItem('qr_queue', JSON.stringify(queue)); updateQueueInfo(); }
 function updateQueueInfo() { const q = $('#queueInfo'); q.hidden = !queue.length; q.textContent = `⏳ ${queue.length} lượt điểm danh chờ gửi lên máy chủ`; }
@@ -314,7 +388,16 @@ let flushing = false;
 async function flushQueue() {
   if (flushing || !queue.length || !Auth.token) return; flushing = true;
   try {
-    while (queue.length) { const r = await api('checkin', { ...queue[0], force: false }, { timeout: 20000 }); const q = queue.shift(); saveQueue(); if (r.duplicate) toast(`MSSV ${q.mssv} đã được điểm danh trước đó ở máy khác`, 4000); }
+    while (queue.length) {
+      const q = queue[0];
+      const r = await api1('checkin', { ...q, force: false }, { timeout: 25000 });
+      queue.shift(); saveQueue();
+      if (q.exam === S.exam && r.prior) { S.checkins[q.mssv] = r.prior.concat(queue.filter(x => x.exam === q.exam && x.mssv === q.mssv).map(x => ({ time: fmtTime(new Date(x.at)), room: x.room, result: x.result, by: S.me?.email, pending: true }))); updateStat(); }
+      if (r.duplicate) {
+        beep('err'); toast(`⚠ MSSV ${q.mssv} đã được điểm danh trước đó (máy khác) – kiểm tra thi hộ!`, 6000);
+        if (S.current === q.mssv) handleCode(q.mssv);
+      }
+    }
   } catch (e) { if (e.auth) handleErr(e); }
   flushing = false;
 }
@@ -333,11 +416,15 @@ $('#btnList').onclick = () => {
 /* ---------------- Menu ---------------- */
 $('#btnMenu').onclick = () => showModal(`<h3>Tài khoản</h3><p>${esc(S.me?.email || '')}${S.me?.role === 'admin' ? ' (quản trị)' : ''}</p>
   ${S.me?.role === 'admin' ? '<p><a class="btn wide" href="admin.html">⚙️ Trang quản trị</a></p>' : ''}
-  <p><button class="btn ghost wide" id="btnReload">↻ Tải lại danh sách</button></p>
-  <p><button class="btn ghost wide" id="btnLogout">Đăng xuất</button></p><p class="hint">Phiên bản 2.1.0</p>`);
+  <p><button class="btn ghost wide" id="btnReload">↻ Tải lại danh sách và ảnh phòng này</button></p>
+  <p><button class="btn ghost wide" id="btnLogout">Đăng xuất</button></p><p class="hint">Phiên bản 2.2.0</p>`);
 document.addEventListener('click', e => {
   if (e.target.id === 'btnLogout') { Auth.logout(); location.reload(); }
-  if (e.target.id === 'btnReload') { $('#modal').hidden = true; loadExams().catch(handleErr); }
+  if (e.target.id === 'btnReload') {
+    $('#modal').hidden = true;
+    const ids = roomList().map(x => normId(x.mssv)); ids.forEach(i => S.photos.delete(i));
+    Store.del('photos', ids).then(() => loadExams().catch(handleErr));
+  }
 });
 function showModal(html) { $('#modalBody').innerHTML = html; $('#modal').hidden = false; }
 $('#modalClose').onclick = () => $('#modal').hidden = true;

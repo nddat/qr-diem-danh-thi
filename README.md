@@ -1,9 +1,9 @@
-# Điểm danh thi bằng mã QR (v2)
+# Điểm danh thi theo danh sách có ảnh (v3)
 
-Giám thị quét mã QR (MSSV) in trên danh sách dự thi → điện thoại hiện ảnh lớn + thông tin sinh viên để đối chiếu, chống thi hộ.
+Mỗi phòng thi được phân công ngẫu nhiên 2 giám thị. Giám thị 1 mở link, chọn đợt/phòng được gán, app tải danh sách thí sinh của phòng (ảnh, họ tên, MSSV, ngày sinh, lớp, ngành, khóa học). Đối chiếu mặt xong bấm **✔ Có mặt** → thẻ ẩn đi, chỉ còn thí sinh chưa xác nhận.
 
-- `index.html` – app giám thị (quét QR, xác nhận đúng người, cảnh báo sai phòng / đã điểm danh).
-- `admin.html` – trang quản trị (tải dữ liệu SV + ảnh, tạo đợt thi, in danh sách dự thi có cột QR).
-- Máy chủ dữ liệu: Google Apps Script gắn với Google Sheet của trường (file `Code.gs` lưu riêng, không nằm trong repo này).
+- `index.html` + `gt.js` – app giám thị (danh sách thẻ, hoàn tác, đánh dấu vắng, gửi nền khi mạng yếu).
+- `admin.html` – trang quản trị (dữ liệu SV + ảnh, danh sách giám thị, phân công ngẫu nhiên 2 giám thị/phòng, in danh sách dự thi và bảng phân công).
+- Máy chủ dữ liệu: Google Apps Script gắn với Google Sheet của trường (`Code.gs` lưu riêng, không nằm trong repo).
 
-Repo chỉ chứa mã nguồn giao diện. **Không có dữ liệu sinh viên** – dữ liệu và ảnh nằm trong Google Sheets/Drive của trường, chỉ truy cập được sau khi đăng nhập tài khoản trường.
+Repo chỉ chứa mã nguồn giao diện. **Không có dữ liệu sinh viên/giám thị.**

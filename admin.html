@@ -56,8 +56,32 @@
   </div>
 
   <div class="card">
-    <h3>3. In danh sách dự thi có mã QR</h3>
-    <p class="hint">Mỗi phòng một danh sách: STT, SBD, MSSV, Họ tên, Ngày sinh, Lớp, <b>Mã QR</b>, Ký nộp bài, Ghi chú. In ra giấy hoặc chọn "Lưu dưới dạng PDF".</p>
+    <h3>3. Danh sách giám thị</h3>
+    <p class="hint">File Excel có cột <b>Họ và tên</b>, <b>Email</b> (tài khoản @trường dùng để đăng nhập), Đơn vị. Tải lên sẽ <b>thay toàn bộ</b> danh sách cũ. Ban đầu hệ thống có sẵn 16 giám thị <b>giả lập</b> (gt01…gt16@) để thử.</p>
+    <div class="row">
+      <label class="btn">📥 Chọn file danh sách giám thị<input id="gtFile" type="file" accept=".xlsx,.xls,.csv" hidden></label>
+      <button id="btnGtTemplate" class="btn ghost">⬇ Tải file mẫu</button>
+      <button id="btnGtList" class="btn ghost">👁 Xem danh sách hiện có</button>
+    </div>
+    <div id="gtLog" class="log"></div>
+  </div>
+
+  <div class="card">
+    <h3>4. Phân công giám thị coi thi</h3>
+    <p class="hint">Mỗi phòng 2 giám thị: <b>GT1</b> gọi tên / xác nhận thí sinh trên app, <b>GT2</b> phát giấy thi, giấy nháp, đề thi. Không ai bị gán 2 phòng trong cùng đợt. Giám thị chỉ thấy phòng mình được phân công.</p>
+    <div class="row"><select id="pcExam"></select></div>
+    <div class="row">
+      <button id="btnRandom" class="btn">🎲 Gán ngẫu nhiên</button>
+      <button id="btnSavePc" class="btn ghost">💾 Lưu thay đổi</button>
+      <button id="btnPrintPc" class="btn ghost">🖨 In bảng phân công</button>
+    </div>
+    <div id="pcTable"></div>
+  </div>
+
+  <div class="card">
+    <h3>5. In danh sách dự thi</h3>
+    <p class="hint">Mỗi phòng một danh sách: STT, SBD, MSSV, Họ tên, Ngày sinh, Lớp, Ký nộp bài, Ghi chú, tên 2 giám thị. In ra giấy hoặc chọn "Lưu dưới dạng PDF".</p>
+    <label class="check"><input id="prQr" type="checkbox"> In thêm cột mã QR</label>
     <div class="row">
       <select id="prExam"></select>
       <select id="prRoom"></select>
@@ -67,13 +91,13 @@
   </div>
 
   <div class="card">
-    <h3>4. Chia sẻ cho giám thị</h3>
-    <p class="hint">Giám thị dùng camera điện thoại quét mã này (hoặc mở đường dẫn), đăng nhập tài khoản @trường, bấm "Mở trình quét QR". Nên dán mã này ở phòng Đào tạo / gửi nhóm giám thị.</p>
+    <h3>6. Gửi đường link cho giám thị</h3>
+    <p class="hint">Giám thị quét mã này bằng camera điện thoại (hoặc mở đường dẫn), đăng nhập tài khoản @trường, bấm "Mở danh sách điểm danh". Nên dán mã này ở phòng Đào tạo / gửi nhóm giám thị.</p>
     <div id="shareBox" class="center"></div>
   </div>
 
   <div class="card">
-    <h3>5. Quản lý đợt thi</h3>
+    <h3>7. Quản lý đợt thi</h3>
     <div id="examMgr"></div>
   </div>
 </main>

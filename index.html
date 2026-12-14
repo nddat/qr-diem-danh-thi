@@ -7,69 +7,56 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Điểm danh thi">
-<title>Điểm danh thi – Quét QR</title>
+<title>Điểm danh thi – Giám thị</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="gtapp">
 <header class="topbar">
-  <div class="brand">📷 Điểm danh thi</div>
-  <div class="who"><span id="who"></span> <button id="btnMenu" class="link">☰</button></div>
+  <div class="brand">📋 Điểm danh thi</div>
+  <div class="who"><span id="who"></span> <button id="btnMenu" class="link" aria-label="Menu">☰</button></div>
 </header>
 
-<!-- Đăng nhập -->
 <section id="login" class="card center" hidden>
   <h2>Đăng nhập</h2>
   <p id="loginMsg"></p>
   <a id="loginBtn" class="btn big" href="#">🔑 Đăng nhập bằng tài khoản trường</a>
-  <p id="loginHint" class="hint">Hãy mở <b>đường dẫn đăng nhập</b> (hoặc quét mã QR đăng nhập) do Phòng Đào tạo cung cấp.</p>
+  <p id="loginHint" class="hint">Hãy mở <b>đường dẫn đăng nhập</b> do Phòng Đào tạo gửi.</p>
 </section>
 
 <main id="app" hidden>
   <div class="setup">
-    <select id="examSel" aria-label="Đợt thi"></select>
-    <select id="roomSel" aria-label="Phòng thi"></select>
+    <select id="roomPick" aria-label="Đợt thi và phòng thi"></select>
   </div>
-  <div class="statbar">
-    <span id="stat"></span>
-    <button id="btnList" class="btn ghost sm">📋 Danh sách phòng</button>
-  </div>
+  <div id="roleInfo" class="hint"></div>
   <div id="prefetch" class="prefetch" hidden></div>
 
-  <div class="scanbox">
-    <div class="modes">
-      <button id="modeCam" class="mode">📷 Camera</button>
-      <button id="modeGun" class="mode">🔫 Máy quét mã</button>
+  <div id="board" hidden>
+    <div class="counters">
+      <div class="cnt okc"><b id="cPresent">0</b><span>Đã xác nhận</span></div>
+      <div class="cnt warnc"><b id="cLeft">0</b><span>Chưa xác nhận</span></div>
+      <div class="cnt"><b id="cTotal">0</b><span>Tổng số</span></div>
     </div>
-    <div id="camBox">
-      <div id="reader"></div>
-      <div class="scan-actions">
-        <button id="btnCam" class="btn">▶ Bật camera</button>
-        <button id="btnFlip" class="btn ghost">🔄 Đổi camera</button>
-      </div>
+    <div class="tabs">
+      <button data-v="left" class="tabb on">Chưa xác nhận</button>
+      <button data-v="done" class="tabb">Đã xác nhận</button>
+      <button data-v="bad" class="tabb">Vắng / Sai người</button>
     </div>
-    <div id="gunBox" hidden>
-      <div id="gunStatus" class="gun-status">🟢 Sẵn sàng – hãy quét mã QR trên danh sách bằng máy quét</div>
-      <p class="hint">Cắm máy quét vào cổng USB (hoặc kết nối Bluetooth), không cần cài thêm gì. Có thể gõ tay MSSV/SBD rồi bấm Enter.<br>Phím tắt: <b>F2</b> = Đúng người · <b>F4</b> = Không đúng.</p>
-    </div>
-    <form id="manualForm" class="manual" autocomplete="off">
-      <input id="manualInput" type="search" inputmode="numeric" placeholder="Gõ MSSV / SBD nếu không quét được" enterkeyhint="search" autocomplete="off" spellcheck="false">
-      <button class="btn" type="submit">Tra</button>
-    </form>
+    <input id="search" type="search" placeholder="🔎 Tìm theo tên, MSSV, SBD..." autocomplete="off">
+    <div id="cards" class="cards"></div>
+    <div class="endbar"><button id="btnAbsent" class="btn ghost">Ghi VẮNG cho các SV chưa xác nhận</button></div>
   </div>
-
-  <div id="result" class="result empty"><div class="placeholder">Chọn đợt thi, phòng thi rồi bật camera và quét mã QR trên danh sách dự thi.</div></div>
   <div id="queueInfo" class="hint center" hidden></div>
 </main>
 
+<div id="undoBar" class="undo" hidden><span id="undoText"></span><button id="undoBtn">HOÀN TÁC</button></div>
+<div id="viewer" class="viewer" hidden><img id="viewerImg" alt=""><div id="viewerCap"></div></div>
 <div id="modal" class="modal" hidden><div class="modal-box"><div id="modalBody"></div><button class="btn ghost wide" id="modalClose">Đóng</button></div></div>
 <div id="toast" class="toast" hidden></div>
 
-<script src="lib/html5-qrcode.min.js"></script>
-<script src="lib/qrcode.js"></script>
 <script src="common.js"></script>
-<script src="scan.js"></script>
+<script src="gt.js"></script>
 </body>
 </html>

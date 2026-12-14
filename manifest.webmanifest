@@ -1,7 +1,7 @@
 {
   "name": "Điểm danh thi QR",
   "short_name": "Điểm danh thi",
-  "description": "Giám thị quét mã QR trên danh sách dự thi để đối chiếu ảnh sinh viên",
+  "description": "Giám thị 1 điểm danh thí sinh theo danh sách phòng thi có ảnh để chống thi hộ",
   "lang": "vi",
   "start_url": "./index.html",
   "scope": "./",

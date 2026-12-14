@@ -38,13 +38,23 @@
   </div>
 
   <div class="scanbox">
-    <div id="reader"></div>
-    <div class="scan-actions">
-      <button id="btnCam" class="btn">▶ Bật camera</button>
-      <button id="btnFlip" class="btn ghost">🔄 Đổi camera</button>
+    <div class="modes">
+      <button id="modeCam" class="mode">📷 Camera</button>
+      <button id="modeGun" class="mode">🔫 Máy quét mã</button>
+    </div>
+    <div id="camBox">
+      <div id="reader"></div>
+      <div class="scan-actions">
+        <button id="btnCam" class="btn">▶ Bật camera</button>
+        <button id="btnFlip" class="btn ghost">🔄 Đổi camera</button>
+      </div>
+    </div>
+    <div id="gunBox" hidden>
+      <div id="gunStatus" class="gun-status">🟢 Sẵn sàng – hãy quét mã QR trên danh sách bằng máy quét</div>
+      <p class="hint">Cắm máy quét vào cổng USB (hoặc kết nối Bluetooth), không cần cài thêm gì. Có thể gõ tay MSSV/SBD rồi bấm Enter.<br>Phím tắt: <b>F2</b> = Đúng người · <b>F4</b> = Không đúng.</p>
     </div>
     <form id="manualForm" class="manual" autocomplete="off">
-      <input id="manualInput" type="search" inputmode="numeric" placeholder="Gõ MSSV / SBD nếu không quét được" enterkeyhint="search">
+      <input id="manualInput" type="search" inputmode="numeric" placeholder="Gõ MSSV / SBD nếu không quét được" enterkeyhint="search" autocomplete="off" spellcheck="false">
       <button class="btn" type="submit">Tra</button>
     </form>
   </div>

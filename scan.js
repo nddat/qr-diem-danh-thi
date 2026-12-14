@@ -139,12 +139,67 @@ function parseCode(text) {
 }
 $('#manualForm').onsubmit = e => {
   e.preventDefault(); const v = $('#manualInput').value.trim(); if (!v) return;
-  $('#manualInput').value = ''; $('#manualInput').blur();
+  $('#manualInput').value = ''; if (!gunMode) $('#manualInput').blur();
   if (!S.exam) return toast('Hãy chọn đợt thi trước');
+  if (S.exam !== LOOKUP && !S.room) return toast('Hãy chọn phòng thi trước');
   const id = normId(v);
   const bySbd = [...S.roster.values()].find(s => normId(s.sbd) === id && (!S.room || s.phong === S.room));
   handleCode(bySbd && !S.roster.has(id) ? bySbd.mssv : id, 'gõ tay');
+  gunFocus();
 };
+
+/* ---------------- Chế độ máy quét (USB/Bluetooth – hoạt động như bàn phím) ---------------- */
+let gunMode = localStorage.getItem('qr_mode') ? localStorage.getItem('qr_mode') === 'gun' : matchMedia('(pointer:fine)').matches && innerWidth >= 900;
+function setMode(gun) {
+  gunMode = gun; localStorage.setItem('qr_mode', gun ? 'gun' : 'cam');
+  document.body.classList.toggle('gun', gun);
+  $('#modeCam').classList.toggle('on', !gun); $('#modeGun').classList.toggle('on', gun);
+  $('#camBox').hidden = gun; $('#gunBox').hidden = !gun;
+  $('#manualInput').placeholder = gun ? 'Mã từ máy quét hiện ở đây (hoặc gõ MSSV/SBD + Enter)' : 'Gõ MSSV / SBD nếu không quét được';
+  if (gun) { stopScan(); gunFocus(); }
+}
+function gunFocus() { if (gunMode && $('#modal').hidden) setTimeout(() => { const i = $('#manualInput'); if (document.activeElement !== i) i.focus({ preventScroll: true }); }, 0); }
+$('#modeCam').onclick = () => setMode(false);
+$('#modeGun').onclick = () => setMode(true);
+$('#gunStatus').onclick = gunFocus;
+// Máy quét gõ rất nhanh rồi Enter/Tab. Nếu đang ở ô khác (ví dụ ô chọn phòng) thì chuyển ký tự vào ô nhập mã để không làm đổi lựa chọn.
+const kb = { t: [] };
+document.addEventListener('keydown', e => {
+  if (!gunMode || !$('#app') || $('#app').hidden) return;
+  const inp = $('#manualInput'), a = document.activeElement;
+  if (e.key === 'F2' || e.key === 'F4') {
+    const btns = [...document.querySelectorAll('#result .actions .btn')];
+    const want = e.key === 'F2' ? /ĐÚNG NGƯỜI|Vẫn cho vào/ : /KHÔNG ĐÚNG|Không đúng/i;
+    const b = btns.find(x => want.test(x.textContent)); if (b) { e.preventDefault(); b.click(); }
+    return;
+  }
+  if (a === inp) {
+    if (e.key === 'Tab' && inp.value.trim()) { e.preventDefault(); $('#manualForm').requestSubmit(); }
+    return;
+  }
+  if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(a.type)))) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key.length === 1) { e.preventDefault(); if (!$('#modal').hidden) $('#modal').hidden = true; inp.focus({ preventScroll: true }); inp.value += e.key; }
+  else if ((e.key === 'Enter' || e.key === 'Tab') && inp.value.trim()) { e.preventDefault(); $('#manualForm').requestSubmit(); }
+}, true);
+// Máy quét không gửi Enter: tự tra khi chuỗi được gõ rất nhanh (< 50 ms/ký tự) rồi dừng
+$('#manualInput').addEventListener('input', () => {
+  if (!gunMode) return;
+  const now = performance.now(); kb.t.push(now); kb.t = kb.t.slice(-8);
+  clearTimeout(kb.timer);
+  const fast = kb.t.length >= 6 && kb.t.slice(1).every((t, i) => t - kb.t[i] < 50);
+  if (fast) kb.timer = setTimeout(() => { if ($('#manualInput').value.trim().length >= 4) { kb.t = []; $('#manualForm').requestSubmit(); } }, 250);
+});
+setInterval(() => {
+  if (!gunMode) return;
+  const ok = document.hasFocus();
+  const g = $('#gunStatus'); g.classList.toggle('off', !ok);
+  g.textContent = ok ? '🟢 Sẵn sàng – hãy quét mã QR trên danh sách bằng máy quét' : '🔴 Cửa sổ app chưa được chọn – bấm vào đây rồi quét lại';
+}, 700);
+$('#examSel').addEventListener('change', gunFocus);
+$('#roomSel').addEventListener('change', gunFocus);
+$('#modalClose').addEventListener('click', gunFocus);
+setMode(gunMode);
 
 /* ---------------- Âm thanh ---------------- */
 let actx;
@@ -218,9 +273,9 @@ async function renderStudent(st, cls, banner, extra = '', actions = []) {
     return p ? `<img class="photo" src="${p}" alt="Ảnh sinh viên">` : `<div class="photo">${st.photo && p === undefined ? '<span class="spin"></span>' : 'Chưa có ảnh'}</div>`;
   };
   const draw = () => {
-    setResult(cls, banner, `<div class="stu">${photoHTML()}<h2>${esc(st.hoTen)}</h2><div class="id">${esc(id)}</div><table>${rows}</table></div>${extra}<div class="actions"></div>`);
+    setResult(cls, banner, `<div class="stu">${photoHTML()}<div class="inf"><h2>${esc(st.hoTen)}</h2><div class="id">${esc(id)}</div><table>${rows}</table></div></div>${extra}<div class="actions"></div>`);
     const a = $('#result .actions');
-    actions.forEach(([label, k, fn]) => { const b = document.createElement('button'); b.className = 'btn ' + k; b.textContent = label; b.onclick = fn; a.appendChild(b); });
+    actions.forEach(([label, k, fn]) => { const b = document.createElement('button'); b.className = 'btn ' + k; b.textContent = label; b.onclick = () => { fn(); gunFocus(); }; a.appendChild(b); });
   };
   draw();
   if (st.photo && !S.photos.has(id)) {
@@ -279,7 +334,7 @@ $('#btnList').onclick = () => {
 $('#btnMenu').onclick = () => showModal(`<h3>Tài khoản</h3><p>${esc(S.me?.email || '')}${S.me?.role === 'admin' ? ' (quản trị)' : ''}</p>
   ${S.me?.role === 'admin' ? '<p><a class="btn wide" href="admin.html">⚙️ Trang quản trị</a></p>' : ''}
   <p><button class="btn ghost wide" id="btnReload">↻ Tải lại danh sách</button></p>
-  <p><button class="btn ghost wide" id="btnLogout">Đăng xuất</button></p><p class="hint">Phiên bản 2.0.0</p>`);
+  <p><button class="btn ghost wide" id="btnLogout">Đăng xuất</button></p><p class="hint">Phiên bản 2.1.0</p>`);
 document.addEventListener('click', e => {
   if (e.target.id === 'btnLogout') { Auth.logout(); location.reload(); }
   if (e.target.id === 'btnReload') { $('#modal').hidden = true; loadExams().catch(handleErr); }

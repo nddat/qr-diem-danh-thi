@@ -1,5 +1,5 @@
 // Service worker: cache giao diện app (dữ liệu sinh viên luôn lấy từ máy chủ, không cache)
-const CACHE = 'diem-danh-thi-v2.0.1';
+const CACHE = 'diem-danh-thi-v2.1.0';
 const ASSETS = ['./', 'index.html', 'admin.html', 'style.css', 'common.js', 'scan.js', 'admin.js', 'excel.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'lib/html5-qrcode.min.js', 'lib/qrcode.js', 'lib/xlsx.full.min.js', 'lib/jszip.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });

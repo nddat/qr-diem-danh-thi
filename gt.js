@@ -59,7 +59,7 @@ async function loadRooms() {
 }
 function renderRoomPick() {
   const sel = $('#roomPick');
-  const roleTxt = { GT1: 'Giám thị 1', GT2: 'Giám thị 2', QT: 'Quản trị' };
+  const roleTxt = { GT1: 'Giám thị 1 – phát đề', GT2: 'Giám thị 2 – gọi tên', QT: 'Quản trị' };
   sel.innerHTML = '<option value="">— Chọn đợt thi và phòng thi được phân công —</option>' +
     S.rooms.map(r => `<option value="${esc(key(r))}">${esc(r.exam)} – Phòng ${esc(r.room)} (${roleTxt[r.role] || r.role})</option>`).join('');
   if (!S.rooms.find(r => key(r) === key(S.pick))) S.pick = S.rooms.length === 1 ? S.rooms[0] : null;
@@ -72,7 +72,7 @@ async function openRoom(cacheOnly) {
   const p = S.pick;
   if (!p) { $('#board').hidden = true; $('#prefetch').hidden = true; $('#roleInfo').textContent = 'Chọn đợt thi và phòng thi bạn được phân công.'; return; }
   const r = S.rooms.find(x => key(x) === key(p)) || p;
-  $('#roleInfo').innerHTML = `Giám thị 1: <b>${esc(r.gt1Name || '—')}</b> · Giám thị 2: <b>${esc(r.gt2Name || '—')}</b>`;
+  $('#roleInfo').innerHTML = `Giám thị 2 (gọi tên): <b>${esc(r.gt2Name || '—')}</b> · Giám thị 1 (phát đề): <b>${esc(r.gt1Name || '—')}</b>`;
   const cached = await Store.get('kv', 'roster:' + key(p));
   if (cached && key(S.pick) === key(p)) { applyRoster(cached); render(); prefetchPhotos(); }
   else { $('#board').hidden = true; $('#prefetch').hidden = false; $('#prefetch').className = 'prefetch'; $('#prefetch').innerHTML = '<span class="spin"></span> Đang tải danh sách thí sinh...'; }
@@ -250,7 +250,7 @@ async function flushQueue() {
 /* ---------------- Menu ---------------- */
 $('#btnMenu').onclick = () => showModal(`<h3>Tài khoản</h3><p>${esc(S.me?.email || '')}${S.me?.role === 'admin' ? ' (quản trị)' : ''}</p>
   <p><button class="btn ghost wide" id="btnReload">↻ Tải lại danh sách và ảnh</button></p>
-  <p><button class="btn ghost wide" id="btnLogout">Đăng xuất</button></p><p class="hint">Phiên bản 3.0.0</p>`);
+  <p><button class="btn ghost wide" id="btnLogout">Đăng xuất</button></p><p class="hint">Phiên bản 3.1.0</p>`);
 document.addEventListener('click', e => {
   if (e.target.id === 'btnLogout') { Auth.logout(); location.reload(); }
   if (e.target.id === 'btnReload') { $('#modal').hidden = true; const ids = [...S.roster.keys()]; ids.forEach(i => S.photos.delete(i)); Store.del('photos', ids).then(() => loadRooms().catch(handleErr)); }

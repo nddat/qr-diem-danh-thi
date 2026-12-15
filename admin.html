@@ -57,7 +57,7 @@
 
   <div class="card">
     <h3>3. Danh sách giám thị</h3>
-    <p class="hint">File Excel có cột <b>Họ và tên</b>, <b>Email</b> (tài khoản @trường dùng để đăng nhập), Đơn vị. Tải lên sẽ <b>thay toàn bộ</b> danh sách cũ. Ban đầu hệ thống có sẵn 16 giám thị <b>giả lập</b> (gt01…gt16@) để thử.</p>
+    <p class="hint">File Excel có cột <b>Họ và tên</b>, <b>Email</b> (tài khoản @trường dùng để đăng nhập), Đơn vị, <b>Nhóm</b> (ghi <b>GT1</b> hoặc <b>GT2</b>). Tải lên sẽ <b>thay toàn bộ</b> danh sách cũ. Ban đầu có sẵn 16 giám thị <b>giả lập</b>: gt01…gt08 nhóm GT1, gt09…gt16 nhóm GT2.</p>
     <div class="row">
       <label class="btn">📥 Chọn file danh sách giám thị<input id="gtFile" type="file" accept=".xlsx,.xls,.csv" hidden></label>
       <button id="btnGtTemplate" class="btn ghost">⬇ Tải file mẫu</button>
@@ -68,7 +68,7 @@
 
   <div class="card">
     <h3>4. Phân công giám thị coi thi</h3>
-    <p class="hint">Mỗi phòng 2 giám thị: <b>GT1</b> gọi tên / xác nhận thí sinh trên app, <b>GT2</b> phát giấy thi, giấy nháp, đề thi. Không ai bị gán 2 phòng trong cùng đợt. Giám thị chỉ thấy phòng mình được phân công.</p>
+    <p class="hint">Mỗi phòng 2 giám thị: <b>GT1</b> cầm, bóc và phát đề thi, giấy thi, giấy nháp; <b>GT2</b> gọi tên, xác nhận thí sinh trên app. Gán ngẫu nhiên: GT1 bốc trong <b>nhóm GT1</b>, GT2 bốc trong <b>nhóm GT2</b>. Không ai bị gán 2 phòng trong cùng đợt. Giám thị chỉ thấy phòng mình được phân công.</p>
     <div class="row"><select id="pcExam"></select></div>
     <div class="row">
       <button id="btnRandom" class="btn">🎲 Gán ngẫu nhiên</button>

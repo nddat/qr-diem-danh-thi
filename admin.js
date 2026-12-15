@@ -172,15 +172,16 @@ $('#btnPrint').onclick = async () => {
 
 /* ---------------- 3. Giám thị ---------------- */
 $('#btnGtTemplate').onclick = () => {
-  const ws = XLSX.utils.aoa_to_sheet([['DANH SÁCH GIÁM THỊ'], ['STT', 'Họ và tên', 'Email', 'Đơn vị', 'Ghi chú'],
-    [1, 'Nguyễn Văn An', 'annv@hict.edu.vn', 'Khoa Cơ khí', ''], [2, 'Trần Thị Bình', 'binhtt@hict.edu.vn', 'Khoa CNTT', '']]);
-  ws['!cols'] = [{ wch: 5 }, { wch: 26 }, { wch: 28 }, { wch: 20 }, { wch: 20 }];
+  const ws = XLSX.utils.aoa_to_sheet([['DANH SÁCH GIÁM THỊ'], ['STT', 'Họ và tên', 'Email', 'Đơn vị', 'Nhóm', 'Ghi chú'],
+    [1, 'Nguyễn Văn An', 'annv@hict.edu.vn', 'Khoa Cơ khí', 'GT1', 'Cầm, bóc, phát đề thi'], [2, 'Trần Thị Bình', 'binhtt@hict.edu.vn', 'Khoa CNTT', 'GT2', 'Gọi tên thí sinh trên app']]);
+  ws['!cols'] = [{ wch: 5 }, { wch: 26 }, { wch: 28 }, { wch: 20 }, { wch: 8 }, { wch: 26 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'GiamThi'); XLSX.writeFile(wb, 'Mau_danh_sach_giam_thi.xlsx');
 };
 async function loadGts() { const r = await api('invigilators'); GTS = r.list; return GTS; }
 $('#btnGtList').onclick = async () => {
   const box = $('#gtLog'); box.textContent = 'Đang tải...';
-  try { const l = await loadGts(); box.textContent = `${l.length} giám thị:\n` + l.map((g, i) => `${i + 1}. ${g.name} – ${g.email}${g.unit ? ' – ' + g.unit : ''}`).join('\n'); } catch (e) { box.textContent = '❌ ' + e.message; }
+  try { const l = await loadGts(); const c = k => l.filter(g => g.group === k).length;
+    box.textContent = `${l.length} giám thị: nhóm GT1 ${c('GT1')} người · nhóm GT2 ${c('GT2')} người${c('') ? ` · ⚠ ${c('')} người chưa có Nhóm` : ''}\n` + l.map((g, i) => `${i + 1}. [${g.group || 'chưa có nhóm'}] ${g.name} – ${g.email}${g.unit ? ' – ' + g.unit : ''}`).join('\n'); } catch (e) { box.textContent = '❌ ' + e.message; }
 };
 $('#gtFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -191,11 +192,12 @@ $('#gtFile').onchange = async e => {
     let hi = -1, ci = {};
     for (let i = 0; i < Math.min(10, aoa.length); i++) {
       const h = aoa[i].map(norm); const em = h.findIndex(x => x === 'email' || x === 'mail' || x === 'thudientu' || x === 'emailtruong');
-      if (em >= 0) { hi = i; ci = { email: em, name: h.findIndex(x => ['hoten', 'hovaten', 'tengiamthi', 'giamthi'].includes(x)), unit: h.findIndex(x => ['donvi', 'khoa', 'bomon', 'phongban'].includes(x)), note: h.findIndex(x => x === 'ghichu') }; break; }
+      if (em >= 0) { hi = i; ci = { email: em, name: h.findIndex(x => ['hoten', 'hovaten', 'tengiamthi', 'giamthi'].includes(x)), unit: h.findIndex(x => ['donvi', 'khoa', 'bomon', 'phongban'].includes(x)), note: h.findIndex(x => x === 'ghichu'), group: h.findIndex(x => ['nhom', 'nhomgiamthi', 'vaitro', 'gt', 'loai'].includes(x)) }; break; }
     }
     if (hi < 0) return log('❌ Không tìm thấy cột "Email" trong 10 dòng đầu.');
-    const rows = aoa.slice(hi + 1).map(r => ({ email: String(r[ci.email] || '').trim(), name: ci.name >= 0 ? r[ci.name] : '', unit: ci.unit >= 0 ? r[ci.unit] : '', note: ci.note >= 0 ? r[ci.note] : '' })).filter(r => /@/.test(r.email));
+    const rows = aoa.slice(hi + 1).map(r => ({ email: String(r[ci.email] || '').trim(), name: ci.name >= 0 ? r[ci.name] : '', unit: ci.unit >= 0 ? r[ci.unit] : '', note: ci.note >= 0 ? r[ci.note] : '', group: ci.group >= 0 ? r[ci.group] : '' })).filter(r => /@/.test(r.email));
     if (!rows.length) return log('❌ Không có dòng nào có email hợp lệ.');
+    if (ci.group < 0) log('⚠ File không có cột "Nhóm" (GT1/GT2). Khi gán ngẫu nhiên, mọi người sẽ được bốc chung.');
     if (!confirm(`Thay danh sách giám thị bằng ${rows.length} người trong file?`)) return;
     const r = await api('uploadInvigilators', { rows });
     log(`✅ Đã lưu ${r.count} giám thị. Hãy gán lại phân công cho các đợt thi (mục 4).`);
@@ -212,11 +214,11 @@ async function loadPc() {
   catch (e) { box.innerHTML = '<p class="log">❌ ' + esc(e.message) + '</p>'; }
 }
 function renderPc() {
-  const opt = sel => '<option value="">— chưa gán —</option>' + GTS.map(g => `<option value="${esc(g.email)}" ${g.email === sel ? 'selected' : ''}>${esc(g.name)} (${esc(g.email)})</option>`).join('');
+  const opt = (sel, k) => '<option value="">— chưa gán —</option>' + GTS.filter(g => g.email === sel || !g.group || g.group === k.toUpperCase()).map(g => `<option value="${esc(g.email)}" ${g.email === sel ? 'selected' : ''}>${esc(g.name)} (${esc(g.email)})</option>`).join('');
   const missing = PC.rooms.filter(r => !r.gt1 || !r.gt2).length;
   $('#pcTable').innerHTML = `<p class="hint">${PC.rooms.length} phòng · ${GTS.length} giám thị${missing ? ` · <b style="color:var(--err)">${missing} phòng chưa đủ 2 giám thị</b>` : ' · ✅ đã phân công đủ'}</p>
-    <div style="overflow:auto"><table class="pc"><thead><tr><th>Phòng</th><th>SV</th><th>Giám thị 1 (gọi tên, xác nhận)</th><th>Giám thị 2 (phát đề, giấy thi)</th></tr></thead><tbody>
-    ${PC.rooms.map((r, i) => `<tr><td><b>${esc(r.room)}</b></td><td>${r.total}</td><td><select data-i="${i}" data-k="gt1">${opt(r.gt1)}</select></td><td><select data-i="${i}" data-k="gt2">${opt(r.gt2)}</select></td></tr>`).join('')}
+    <div style="overflow:auto"><table class="pc"><thead><tr><th>Phòng</th><th>SV</th><th>Giám thị 1 (cầm, bóc, phát đề)</th><th>Giám thị 2 (gọi tên trên app)</th></tr></thead><tbody>
+    ${PC.rooms.map((r, i) => `<tr><td><b>${esc(r.room)}</b></td><td>${r.total}</td><td><select data-i="${i}" data-k="gt1">${opt(r.gt1, 'gt1')}</select></td><td><select data-i="${i}" data-k="gt2">${opt(r.gt2, 'gt2')}</select></td></tr>`).join('')}
     </tbody></table></div>`;
   $('#pcTable').querySelectorAll('select').forEach(s => s.onchange = () => { PC.rooms[s.dataset.i][s.dataset.k] = s.value; PC.dirty = true; checkDup(); });
   checkDup();
@@ -242,7 +244,7 @@ $('#btnPrintPc').onclick = () => {
   const unit = e => (GTS.find(g => g.email === e) || {}).unit || '';
   $('#printArea').innerHTML = `<div class="ds"><div class="hd"><div>${esc($('#prOrg').value)}<br><b>PHÒNG ĐÀO TẠO</b></div><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập – Tự do – Hạnh phúc</b></div></div>
     <h1>BẢNG PHÂN CÔNG GIÁM THỊ COI THI</h1><div class="sub">${esc(exam)}</div>
-    <table><thead><tr><th>STT</th><th>Phòng thi</th><th>Số SV</th><th>Giám thị 1<br>(gọi tên, xác nhận)</th><th>Đơn vị</th><th>Giám thị 2<br>(phát đề, giấy thi)</th><th>Đơn vị</th><th>Ký nhận</th></tr></thead><tbody>
+    <table><thead><tr><th>STT</th><th>Phòng thi</th><th>Số SV</th><th>Giám thị 1<br>(cầm, bóc, phát đề)</th><th>Đơn vị</th><th>Giám thị 2<br>(gọi tên, xác nhận)</th><th>Đơn vị</th><th>Ký nhận</th></tr></thead><tbody>
     ${PC.rooms.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.room)}</b></td><td>${r.total}</td><td class="l">${esc(name(r.gt1))}</td><td>${esc(unit(r.gt1))}</td><td class="l">${esc(name(r.gt2))}</td><td>${esc(unit(r.gt2))}</td><td style="width:22mm;height:10mm"></td></tr>`).join('')}
     </tbody></table><div class="ft"><div></div><div><b>TRƯỞNG PHÒNG ĐÀO TẠO</b><br><i>(Ký, ghi rõ họ tên)</i></div></div></div>`;
   window.print();

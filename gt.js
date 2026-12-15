@@ -250,7 +250,7 @@ async function flushQueue() {
 /* ---------------- Menu ---------------- */
 $('#btnMenu').onclick = () => showModal(`<h3>Tài khoản</h3><p>${esc(S.me?.email || '')}${S.me?.role === 'admin' ? ' (quản trị)' : ''}</p>
   <p><button class="btn ghost wide" id="btnReload">↻ Tải lại danh sách và ảnh</button></p>
-  <p><button class="btn ghost wide" id="btnLogout">Đăng xuất</button></p><p class="hint">Phiên bản 3.1.0</p>`);
+  <p><button class="btn ghost wide" id="btnLogout">Đăng xuất</button></p><p class="hint">Phiên bản 3.2.0</p>`);
 document.addEventListener('click', e => {
   if (e.target.id === 'btnLogout') { Auth.logout(); location.reload(); }
   if (e.target.id === 'btnReload') { $('#modal').hidden = true; const ids = [...S.roster.keys()]; ids.forEach(i => S.photos.delete(i)); Store.del('photos', ids).then(() => loadRooms().catch(handleErr)); }
